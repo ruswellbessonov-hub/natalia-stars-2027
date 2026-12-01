@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#090c23">
+ <title>Твой 2027 · Наталья Бессонова</title><meta name="description" content="Твой путь в 2027 году. Персональная астрологическая интерпретация: деньги, отношения и забота о себе.">
+ <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="reference-design.css">
+</head>
+<body>
+ <canvas id="stars" aria-hidden="true"></canvas><div class="nebula" aria-hidden="true"></div><div class="temple temple-left" aria-hidden="true"></div><div class="temple temple-right" aria-hidden="true"></div>
+ <svg class="icon-defs" aria-hidden="true"><defs>
+  <symbol id="share-icon" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="5" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8 11 7-4M8 13l7 4"/></symbol>
+  <symbol id="save-icon" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4Z"/></symbol>
+  <symbol id="coin-icon" viewBox="0 0 48 48"><ellipse cx="24" cy="24" rx="17" ry="20" transform="rotate(25 24 24)"/><ellipse cx="24" cy="24" rx="13" ry="16" transform="rotate(25 24 24)"/><path d="m28 10-12 26m1-18h10m-13 8h11"/></symbol>
+  <symbol id="heart-icon" viewBox="0 0 48 48"><path d="M24 40C-6 20 7 0 24 14 41 0 54 20 24 40Z"/><path d="m24 20 2 7 6 2-6 2-2 7-2-7-6-2 6-2Z"/></symbol>
+  <symbol id="leaf-icon" viewBox="0 0 48 48"><path d="M9 38C-1 18 23 16 39 5c6 27-9 40-30 33ZM7 43 34 12M16 31l13 1m-5-10 1-8"/></symbol>
+  <symbol id="tg-icon" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="m21 3-4 18-6-5-3 3 1-7 9-6-11 5-5-2Z"/></symbol>
+  <symbol id="dzen-icon" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0c0 10-2 12-12 12 10 0 12 2 12 12 0-10 2-12 12-12-10 0-12-2-12-12Z"/></symbol>
+  <symbol id="max-icon" viewBox="0 0 24 24"><path d="M21 11a9 9 0 0 1-13 8l-5 2 1-6A9 9 0 1 1 21 11Z"/><circle cx="8" cy="11" r=".5"/><circle cx="12" cy="11" r=".5"/><circle cx="16" cy="11" r=".5"/></symbol>
+ </defs></svg>
+ <div class="site-shell">
+  <header class="brand"><span>Наталья Бессонова</span><div class="star-divider" aria-hidden="true">✦</div></header>
+  <main>
+   <section id="home" aria-labelledby="home-title">
+    <div class="intro"><h1 id="home-title">ТВОЙ <span>2027</span></h1><p>Астрологический прогноз</p><div class="moon-divider" aria-hidden="true">☾</div></div>
+    <button id="restore" class="restore subtle-button" hidden>Вернуться к сохранённому прогнозу <span aria-hidden="true">↗</span></button>
+    <form id="birth-form" novalidate>
+     <fieldset id="birth-fields">
+      <legend class="sr-only">Данные рождения и тема прогноза</legend>
+      <div class="birth-card ornament"><span class="frame-corner tl" aria-hidden="true">❧</span><span class="frame-corner tr" aria-hidden="true">❧</span><span class="frame-corner bl" aria-hidden="true">❧</span><span class="frame-corner br" aria-hidden="true">❧</span>
+       <div class="date-time">
+        <label>Дата рождения<input id="birth-date" name="birthDate" inputmode="numeric" placeholder="ДД.ММ.ГГГГ" maxlength="10" autocomplete="bday" required aria-describedby="date-hint"><small id="date-hint">День, месяц, год</small></label>
+        <div><label>Время<input id="birth-time" name="birthTime" type="time" aria-label="Местное время рождения"></label><label class="checkbox"><input id="unknown-time" type="checkbox"><span>Не знаю время</span></label></div>
+       </div>
+       <label for="city">Место рождения</label>
+       <div class="city-wrap"><input id="city" name="city" role="combobox" aria-autocomplete="list" aria-controls="city-options" aria-expanded="false" placeholder="Город, страна" autocomplete="off" required><div id="city-options" role="listbox" hidden></div></div>
+       <p id="city-hint" class="field-hint">Начните вводить название и выберите город из списка.</p>
+       <details id="manual-place"><summary>Город не найден?</summary><p class="field-hint">Можно указать точные координаты места рождения и его историческую зону времени.</p><div class="manual-grid"><label>Широта<input id="latitude" type="number" step="any" min="-90" max="90" placeholder="55.75"></label><label>Долгота<input id="longitude" type="number" step="any" min="-180" max="180" placeholder="37.62"></label></div><label>Часовой пояс<input id="timezone" list="zones" placeholder="Europe/Moscow" autocomplete="off"></label><datalist id="zones"></datalist><button id="apply-place" type="button" class="subtle-button">Использовать эти координаты</button></details>
+       <div id="fold-choice" hidden><p>Это время встречается дважды из-за перевода часов.</p><label class="checkbox"><input type="radio" name="fold" value="earlier">Первое вхождение</label><label class="checkbox"><input type="radio" name="fold" value="later">Второе вхождение</label></div>
+      </div>
+      <div class="topic-picker"><h2>Выбери тему прогноза</h2><div class="topic-grid">
+       <label class="topic"><input type="radio" name="topic" value="money" checked><span class="topic-face"><span class="topic-art coin" aria-hidden="true"></span><span>Деньги</span></span></label>
+       <label class="topic"><input type="radio" name="topic" value="relationships"><span class="topic-face"><span class="topic-art heart" aria-hidden="true"></span><span>Отношения</span></span></label>
+       <label class="topic"><input type="radio" name="topic" value="health"><span class="topic-face"><span class="topic-art leaf" aria-hidden="true"></span><span>Здоровье</span></span></label>
+      </div></div>
+     </fieldset>
+     <div id="wheel-stage" class="wheel-stage"><div class="wheel-aura"></div><div id="wheel" class="wheel" aria-hidden="true"></div><div class="pedestal" aria-hidden="true"></div></div>
+     <div class="start-area"><p id="calculation-status" class="calculation-status" role="status" aria-live="polite">Загружаем карту неба…</p><progress id="calculation-progress" max="1" value="0" hidden aria-label="Подготовка прогноза"></progress><p id="form-error" class="form-error" role="alert" hidden></p><button id="spin-button" class="gold-button" type="submit" disabled>Вращать колесо <span aria-hidden="true">✧</span></button><button id="retry-engine" class="subtle-button" type="button" hidden>Повторить загрузку</button><p class="local-note">Данные и результат сохраняются только в этом браузере.</p></div>
+    </form>
+    <section class="subscriptions" aria-label="Каналы Натальи"><h2>Подписаться на каналы Натальи</h2><div class="social-grid">
+     <a href="https://t.me/nn_bessonova" target="_blank" rel="noopener noreferrer"><svg><use href="#tg-icon"/></svg>Telegram</a><a href="https://dzen.ru/nn_bessonova" target="_blank" rel="noopener noreferrer"><svg><use href="#dzen-icon"/></svg>Дзен</a><a href="https://max.ru/nn_bessonova" target="_blank" rel="noopener noreferrer"><svg><use href="#max-icon"/></svg>MAX</a>
+    </div><button id="share-home" class="outline-button share-bottom"><svg><use href="#share-icon"/></svg>Репост</button></section>
+   </section>
+   <section id="result" aria-labelledby="result-title" hidden>
+    <button id="back" class="back-button">← К колесу</button><div class="result-intro"><p class="eyebrow">ТВОЙ 2027</p><p id="result-topic" class="topic-caption"></p><div class="mini-wheel" aria-hidden="true"><img src="assets/zodiac-reference.png" alt=""></div></div>
+    <article id="forecast" class="forecast ornament"><p class="eyebrow">Личный путь через символы неба</p><h1 id="result-title" tabindex="-1"></h1><p id="result-subtitle" class="result-subtitle"></p><div id="report-body"></div></article>
+    <div class="result-actions"><button id="save-result" class="outline-button"><svg><use href="#save-icon"/></svg>Сохранить</button><button id="share-result" class="gold-button"><svg><use href="#share-icon"/></svg>Репост</button></div>
+    <button id="another-topic" class="another-topic">Выбрать другую тему</button>
+    <section class="subscriptions" aria-label="Каналы Натальи"><h2>Подписаться на каналы Натальи</h2><div class="social-grid"><a href="https://t.me/nn_bessonova" target="_blank" rel="noopener noreferrer"><svg><use href="#tg-icon"/></svg>Telegram</a><a href="https://dzen.ru/nn_bessonova" target="_blank" rel="noopener noreferrer"><svg><use href="#dzen-icon"/></svg>Дзен</a><a href="https://max.ru/nn_bessonova" target="_blank" rel="noopener noreferrer"><svg><use href="#max-icon"/></svg>MAX</a></div></section>
+   </section>
+  </main>
+  <footer class="page-footer"><p>Небо предлагает символы.<br>Свой путь выбираешь ты.</p><details><summary>Расчёты и подход</summary><p>Положения планет рассчитываются в Swiss Ephemeris. Их значение для жизни является астрологической интерпретацией, не гарантией событий и не медицинской или финансовой рекомендацией. Без времени рождения дома и угловые точки не используются.</p><a href="source.zip" download>Исходный код · AGPL-3.0</a> · <a href="vendor/NOTICE.txt">Источники данных</a></details><button id="forget" class="quiet-button">Очистить мои данные на этом устройстве</button></footer>
+ </div>
+ <div id="toast" class="toast" role="status" hidden></div>
+ <dialog id="save-dialog"><button class="dialog-close" aria-label="Закрыть" autofocus>×</button><h2>Сохранить прогноз</h2><p>Весь текст останется у вас.</p><button id="download-text" class="outline-button">Текст целиком · TXT</button><button id="print-pdf" class="outline-button">PDF / печать</button><button id="download-card" class="outline-button">Красивая карточка · PNG</button><p class="field-hint">В карточке только тема и главное послание, без данных рождения.</p></dialog>
+ <dialog id="share-dialog"><button class="dialog-close" aria-label="Закрыть" autofocus>×</button><h2>Поделиться</h2><p id="share-instruction">Скопируйте ссылку и отправьте её друзьям.</p><label>Ссылка на интерактив<input id="share-link" readonly></label><button id="copy-link" class="gold-button">Скопировать ссылку</button></dialog>
+ <script type="module" src="app.js"></script>
+</body></html>

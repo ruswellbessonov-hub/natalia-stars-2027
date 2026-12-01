@@ -1,0 +1,4 @@
+Swiss Ephemeris WebAssembly 0.1.0 by prolaxu, GPL-3.0-or-later; Swiss Ephemeris by Astrodienst, AGPL / professional dual license. https://github.com/prolaxu/swisseph-wasm/tree/v0.1.0
+City-timezones 1.3.4 by Kevin Roberts, MIT. https://github.com/kevinroberts/city-timezones
+Timezone boundaries: geo-tz/all 8.1.11, timezone-boundary-builder, © OpenStreetMap contributors, ODbL. https://github.com/evansiroky/timezone-boundary-builder
+Project source is offered under AGPL-3.0-only.

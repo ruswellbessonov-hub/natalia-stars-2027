@@ -1,0 +1,34 @@
+{
+  "engine": "2.10.03",
+  "flags": 258,
+  "stationChecks": [
+    {
+      "body": 4,
+      "calendarUTC": "2027-01-10T12:59:00Z",
+      "computedUTC": "2027-01-10T12:59:16.663Z",
+      "differenceSeconds": 16.66351854801178
+    },
+    {
+      "body": 2,
+      "calendarUTC": "2027-02-09T17:36:00Z",
+      "computedUTC": "2027-02-09T17:36:04.890Z",
+      "differenceSeconds": 4.8901766538619995
+    },
+    {
+      "body": 5,
+      "calendarUTC": "2027-04-13T02:11:00Z",
+      "computedUTC": "2027-04-13T02:11:24.796Z",
+      "differenceSeconds": 24.796727299690247
+    },
+    {
+      "body": 6,
+      "calendarUTC": "2027-12-24T02:47:00Z",
+      "computedUTC": "2027-12-24T02:47:00.328Z",
+      "differenceSeconds": 0.328865647315979
+    }
+  ],
+  "independentSamples": 30,
+  "maxDifferenceArcseconds": 11.690201449118831,
+  "comparisonToleranceArcseconds": 72,
+  "note": "Computational comparisons measure geometric positions; not validation of astrological interpretations."
+}
