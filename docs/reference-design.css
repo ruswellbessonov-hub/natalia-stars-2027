@@ -25,3 +25,12 @@ body:has(#home:not([hidden])){background-image:none}
 }
 
 @media screen{.site-shell:has(#home:not([hidden]))::before{bottom:auto;height:var(--cosmic-height,100%)}.birth-card input[type=checkbox]{appearance:none;-webkit-appearance:none;background:#071023;border:1.4px solid #efd58e;box-shadow:inset 0 0 4px #0008;display:grid;place-items:center}.birth-card input[type=checkbox]:checked::after{content:'✓';color:#ffe8ad;font:16px Georgia}.birth-card input[type=checkbox]:checked{background:#5e4226}.site-shell:has(#home:not([hidden])){padding-bottom:24px}}
+
+/* Native selects open the platform picker, including inside the Taplink frame. */
+.birth-date-group{min-width:0}
+.birth-date-selects{display:grid;grid-template-columns:minmax(0,.84fr) minmax(0,1.42fr) minmax(0,1fr);gap:6px;margin-top:5px}
+.birth-date-selects select{width:100%;min-width:0;min-height:44px;padding:4px;color:#fff0c4;background:#121b2a;border:1px solid #efa939;border-radius:10px;font:16px system-ui;color-scheme:dark}
+#manual-date{margin:8px 0 0}
+#manual-date summary{cursor:pointer;color:#ecd3a1;font:14px/1.5 system-ui}
+#birth-date-error{color:#ffd2b5;margin-bottom:0}
+@media(max-width:600px){.birth-card .date-time{grid-template-columns:minmax(0,1fr)}}

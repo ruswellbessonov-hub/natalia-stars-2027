@@ -2,6 +2,7 @@ import{mountWheel,spinWheel,startStars}from'./wheel.js';
 import{buildReport,eventText,targetText,TOPIC_LABELS}from'./content.js';
 import{buildPlainLanguage}from'./plain-language.js';
 import{SIGNS,PLANETS,VERSION,norm}from'./engine.js';
+import{parseBirthDate}from'./time.js';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const STORAGE='nb-astro-2027-v1';let state={draft:null,last:null},current=null,report=null,city=null,cities=[],worker,ready=false,busy=false,calcResolve=null,calcReject=null,toastTimer,activeOption=-1;
 try{const saved=JSON.parse(localStorage.getItem(STORAGE));if(saved&&typeof saved==='object')state=saved;}catch{}
@@ -34,7 +35,45 @@ function showResult(result,scroll=true){
  html+=`<section id="plain-language" class="report-section plain-language" aria-labelledby="plain-language-title"><p class="eyebrow">Ваш разбор без сложных терминов</p><h2 id="plain-language-title" tabindex="-1">Что это значит простыми словами</h2>${paragraph(plain.intro)}<p class="plain-summary">${esc(plain.summary)}</p>${plain.unknownNote?paragraph(plain.unknownNote):''}${plain.general?paragraph(plain.general):''}${plain.items.map((item,i)=>`<section class="plain-item"><h3>${i+1}. ${esc(item.title)}</h3>${paragraph(item.meaning)}<p><strong>Например.</strong> ${esc(item.example)}</p><p><strong>С чего можно начать.</strong> ${esc(item.step)}</p>${item.connections.map(c=>`<div class="plain-period"><p>${esc(c.focus)} ${esc(c.meaning)}</p><p class="period-label">${esc(c.event.unknown?'Примерные даты для возвращения к этому вопросу':'Даты для возвращения к этому вопросу')}: ${esc(c.event.passes.map(p=>passDate(p,c.event.unknown)).join('; '))}.</p></div>`).join('')}</section>`).join('')}${plain.items.length?`<p class="note">${esc(plain.datesNote)}</p>`:''}<h3>Один вопрос на ближайшее время</h3>${paragraph(plain.closing)}</section>`;
  $('#report-body').innerHTML=html;$('#restore').hidden=false;if(scroll){scrollTo({top:0,behavior:'instant'});$('#result-title').focus({preventScroll:true});}
 }
-function readInput(){return{date:$('#birth-date').value.trim(),time:$('#birth-time').value,unknown:$('#unknown-time').checked,city,topic:document.querySelector('[name=topic]:checked').value,fold:document.querySelector('[name=fold]:checked')?.value??null};}
+// Both input methods feed one validated date; never pad or reshape a partial value while typing.
+const dateField=$('#birth-date'),daySelect=$('#birth-day'),monthSelect=$('#birth-month'),yearSelect=$('#birth-year');
+const dateSelects=[daySelect,monthSelect,yearSelect],padDate=n=>String(n).padStart(2,'0');
+const normalizeDate=value=>{
+ const v=value.trim();
+ if(/^\d{8}$/.test(v))return v.replace(/^(\d{2})(\d{2})(\d{4})$/,'$1.$2.$3');
+ const iso=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+ if(iso)return [iso[3],iso[2],iso[1]].join('.');
+ const local=/^(\d{1,2})[./\s-]+(\d{1,2})[./\s-]+(\d{4})$/.exec(v);
+ return local?[padDate(local[1]),padDate(local[2]),local[3]].join('.'):v;
+};
+function populateDays(wanted=daySelect.value){
+ const y=Number(yearSelect.value)||2000,m=Number(monthSelect.value);
+ const days=m?new Date(Date.UTC(y,m,0)).getUTCDate():31;
+ daySelect.length=1;
+ for(let n=1;n<=days;n++)daySelect.add(new Option(String(n),padDate(n)));
+ daySelect.value=Number(wanted)<=days?wanted:'';
+}
+function syncDateSelects(){
+ const v=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(normalizeDate(dateField.value));
+ monthSelect.value=v?.[2]||'';yearSelect.value=v?.[3]||'';
+ populateDays(v?.[1]||'');
+ if(!monthSelect.value)monthSelect.value='';
+ if(!yearSelect.value)yearSelect.value='';
+}
+function clearDateError(){
+ $('#birth-date-error').hidden=true;
+ for(const el of [dateField,...dateSelects])el.removeAttribute('aria-invalid');
+}
+function reportDateError(message){
+ const error=$('#birth-date-error');
+ error.textContent=message;error.hidden=false;
+ const target=$('#manual-date').open?dateField:dateSelects.find(select=>!select.value)||daySelect;
+ target.setAttribute('aria-invalid','true');target.focus();
+}
+for(const [i,name] of 'Январь Февраль Март Апрель Май Июнь Июль Август Сентябрь Октябрь Ноябрь Декабрь'.split(' ').entries())monthSelect.add(new Option(name,padDate(i+1)));
+for(let y=Math.min(new Date().getFullYear(),2026);y>=1900;y--)yearSelect.add(new Option(String(y),String(y)));
+populateDays();
+function readInput(){return{date:normalizeDate(dateField.value),time:$('#birth-time').value,unknown:$('#unknown-time').checked,city,topic:document.querySelector('[name=topic]:checked').value,fold:document.querySelector('[name=fold]:checked')?.value??null};}
 function draft(){if(busy)return;state.draft=readInput();persist();}
 function setCity(c){city=c;$('#city').value=c.name;$('#city-options').hidden=true;$('#city').setAttribute('aria-expanded','false');$('#city-hint').textContent=`${c.name} · ${country(c.country)} · ${c.tz}`;$('#city-hint').classList.add('selected');draft();}
 const names=new Intl.DisplayNames(['ru'],{type:'region'});function country(code){try{return code?names.of(code):'Координаты заданы вручную';}catch{return code;}}
@@ -44,7 +83,7 @@ const translit=s=>normalize(s).split('').map(c=>transMap[c]??c).join('');
 async function loadCities(){try{const response=await fetch('cities.json');if(!response.ok)throw new Error();cities=await response.json();for(const c of cities){c.key=normalize(`${c.name}|${c.ascii}|${c.aliases}`);c.trans=translit(`${c.name}|${c.ascii}|${c.aliases}`);}}catch{$('#city-hint').textContent='Справочник не загрузился. Обновите страницу или укажите координаты ниже.';}}
 function searchCities(){const text=$('#city').value;city=null;$('#city-hint').classList.remove('selected');const q=normalize(text.split(',')[0]),t=translit(text.split(',')[0]);if(q.length<2){$('#city-options').hidden=true;$('#city').setAttribute('aria-expanded','false');return;}const matches=cities.filter(c=>c.key.includes(q)||c.trans.includes(t)).sort((a,b)=>{const ae=normalize(a.name)===q||normalize(a.ascii)===q,be=normalize(b.name)===q||normalize(b.ascii)===q;return Number(be)-Number(ae)||(b.pop-a.pop);}).slice(0,8);const list=$('#city-options');list.replaceChildren();activeOption=-1;for(const c of matches){const b=document.createElement('button');b.type='button';b.role='option';b.innerHTML=`${esc(c.name)}<small>${esc(country(c.country))} · ${esc(c.region||c.ascii)} · ${esc(c.tz)}</small>`;b.addEventListener('click',()=>setCity(c));list.append(b);}if(!matches.length){const p=document.createElement('p');p.className='field-hint';p.textContent='Не нашли город. Попробуйте название латиницей или укажите координаты.';list.append(p);}list.hidden=false;$('#city').setAttribute('aria-expanded','true');state.draft=readInput();persist();}
 function bootEngine(){ready=false;$('#spin-button').disabled=true;$('#retry-engine').hidden=true;$('#calculation-status').textContent='Загружаем карту неба…';worker?.terminate();worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'});worker.onmessage=({data})=>{if(data.type==='ready'){ready=true;$('#spin-button').disabled=false;$('#calculation-status').textContent='Всё готово. Выберите тему и откройте свой год.';}if(data.type==='progress'){$('#calculation-progress').value=data.value;$('#calculation-status').textContent='Сопоставляем вашу карту и транзиты 2027 года…';}if(data.type==='result'){calcResolve?.(data.result);calcResolve=calcReject=null;}if(data.type==='error'){if(data.code==='AMBIGUOUS_TIME')$('#fold-choice').hidden=false;if(data.code==='INIT_FAILED'){ready=false;$('#retry-engine').hidden=false;$('#calculation-status').textContent=data.message;}calcReject?.(new Error(data.message));calcResolve=calcReject=null;}};worker.onerror=()=>{ready=false;$('#retry-engine').hidden=false;$('#calculation-status').textContent='Расчётный модуль не загрузился. Попробуйте ещё раз.';calcReject?.(new Error('Не удалось завершить расчёт. Повторите загрузку.'));calcResolve=calcReject=null;};}
-async function calculate(e){e.preventDefault();if(busy||!ready)return;$('#form-error').hidden=true;const input=readInput();if(!input.date)return error('Введите дату рождения.');if(!input.unknown&&!input.time)return error('Укажите время рождения или отметьте «Не знаю время».');if(!city)return error('Выберите город рождения из списка или укажите координаты.');busy=true;$('#birth-fields').disabled=true;$('#spin-button').disabled=true;$('#spin-button').textContent='Колесо открывает ваш год…';$('#calculation-progress').hidden=false;$('#calculation-progress').value=0;const animation=spinWheel($('#wheel'));$('#wheel-stage').scrollIntoView({behavior:'smooth',block:'center'});try{const calc=new Promise((resolve,reject)=>{calcResolve=resolve;calcReject=reject;worker.postMessage({type:'calculate',input});});const timeout=new Promise((_,reject)=>{const id=setTimeout(()=>{const err=new Error('Расчёт занял слишком много времени. Повторите загрузку.');err.code='CALC_TIMEOUT';reject(err);},60000);calc.finally(()=>clearTimeout(id)).catch(()=>{});});const result=await Promise.race([calc,timeout]);$('#calculation-status').textContent='Прогноз готов. Открываем результат…';$('#calculation-progress').value=1;await animation.done;state.draft=input;state.last=result;persist();showResult(result);}catch(e){animation.cancel();if(e.code==='CALC_TIMEOUT'){calcResolve=calcReject=null;bootEngine();}error(e.message);}finally{busy=false;$('#birth-fields').disabled=false;$('#spin-button').disabled=!ready;$('#spin-button').innerHTML='Вращать колесо <span aria-hidden="true">✧</span>';$('#calculation-progress').hidden=true;$('#calculation-status').textContent=ready?'Всё готово. Выберите тему и откройте свой год.':'Повторите загрузку расчётного модуля.';}}
+async function calculate(e){e.preventDefault();if(busy||!ready)return;$('#form-error').hidden=true;const input=readInput();if(!input.date)return reportDateError('Выберите день, месяц и год рождения или введите дату вручную.');try{parseBirthDate(input.date);}catch(err){return reportDateError(err.message);}clearDateError();if(!input.unknown&&!input.time)return error('Укажите время рождения или отметьте «Не знаю время».');if(!city)return error('Выберите город рождения из списка или укажите координаты.');busy=true;$('#birth-fields').disabled=true;$('#spin-button').disabled=true;$('#spin-button').textContent='Колесо открывает ваш год…';$('#calculation-progress').hidden=false;$('#calculation-progress').value=0;const animation=spinWheel($('#wheel'));$('#wheel-stage').scrollIntoView({behavior:'smooth',block:'center'});try{const calc=new Promise((resolve,reject)=>{calcResolve=resolve;calcReject=reject;worker.postMessage({type:'calculate',input});});const timeout=new Promise((_,reject)=>{const id=setTimeout(()=>{const err=new Error('Расчёт занял слишком много времени. Повторите загрузку.');err.code='CALC_TIMEOUT';reject(err);},60000);calc.finally(()=>clearTimeout(id)).catch(()=>{});});const result=await Promise.race([calc,timeout]);$('#calculation-status').textContent='Прогноз готов. Открываем результат…';$('#calculation-progress').value=1;await animation.done;state.draft=input;state.last=result;persist();showResult(result);}catch(e){animation.cancel();if(e.code==='CALC_TIMEOUT'){calcResolve=calcReject=null;bootEngine();}error(e.message);}finally{busy=false;$('#birth-fields').disabled=false;$('#spin-button').disabled=!ready;$('#spin-button').innerHTML='Вращать колесо <span aria-hidden="true">✧</span>';$('#calculation-progress').hidden=true;$('#calculation-status').textContent=ready?'Всё готово. Выберите тему и откройте свой год.':'Повторите загрузку расчётного модуля.';}}
 function shareText(home){return home||!current?'Твой 2027 · Наталья Бессонова. Выбери тему и открой свой астрологический прогноз.':`Твой 2027 · ${TOPIC_LABELS[current.topic]}\n${report.title}\n\n${report.question}\n\nАстрологическая интерпретация Натальи Бессоновой.`;}
 const shareURL=()=>'https://taplink.cc/nn_bessonova/p/11c5685/';
 async function share(home=false){const data={title:'Твой 2027 · Наталья Бессонова',text:shareText(home),url:shareURL()};if(navigator.share){try{await navigator.share(data);return;}catch(e){if(e.name==='AbortError')return;}}$('#share-link').value=data.url;$('#share-dialog').showModal();}
@@ -59,7 +98,14 @@ mountWheel($('#wheel'));startStars();loadCities();bootEngine();
 function alignCosmicScene(){if($('#home').hidden)return;const shell=$('.site-shell'),bottom=$('#wheel-stage').getBoundingClientRect().bottom-shell.getBoundingClientRect().top-12;shell.style.setProperty('--cosmic-height',`${Math.round(bottom/.695)}px`);}
 const sceneObserver=new ResizeObserver(alignCosmicScene);sceneObserver.observe($('#home'));sceneObserver.observe($('#birth-form'));alignCosmicScene();
 $('#birth-form').addEventListener('submit',calculate);$('#retry-engine').onclick=bootEngine;
-$('#birth-date').addEventListener('input',e=>{let n=e.target.value.replace(/\D/g,'').slice(0,8);e.target.value=n.slice(0,2)+(n.length>2?'.'+n.slice(2,4):'')+(n.length>4?'.'+n.slice(4):'');$('#fold-choice').hidden=true;draft();});
+function dateChanged(){clearDateError();$('#fold-choice').hidden=true;for(const choice of document.querySelectorAll('[name=fold]'))choice.checked=false;draft();}
+for(const select of dateSelects)select.addEventListener('change',()=>{
+ if(select!==daySelect)populateDays();
+ dateField.value=dateSelects.every(el=>el.value)?dateSelects.map(el=>el.value).join('.'):'';
+ dateChanged();
+});
+dateField.addEventListener('input',()=>{syncDateSelects();dateChanged();});
+dateField.addEventListener('change',()=>{dateField.value=normalizeDate(dateField.value);syncDateSelects();dateChanged();});
 $('#birth-time').onchange=()=>{$('#fold-choice').hidden=true;draft();};$('#unknown-time').onchange=()=>{$('#birth-time').disabled=$('#unknown-time').checked;$('#fold-choice').hidden=true;draft();};
 document.querySelectorAll('[name=topic],[name=fold]').forEach(e=>e.addEventListener('change',draft));$('#city').addEventListener('input',searchCities);
 $('#city').addEventListener('keydown',e=>{const options=Array.from($('#city-options').querySelectorAll('button'));if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();activeOption=Math.max(0,Math.min(options.length-1,activeOption+(e.key==='ArrowDown'?1:-1)));options.forEach((o,i)=>o.setAttribute('aria-selected',i===activeOption));}if(e.key==='Enter'&&!$('#city-options').hidden&&options[activeOption]){e.preventDefault();options[activeOption].click();}if(e.key==='Escape'){$('#city-options').hidden=true;$('#city').setAttribute('aria-expanded','false');}});
@@ -70,6 +116,6 @@ $('#back').onclick=showHome;$('#another-topic').onclick=()=>{showHome();setTimeo
 $('#share-home').onclick=()=>share(true);$('#share-result').onclick=()=>share(false);$('#copy-link').onclick=copyLink;$('#save-result').onclick=()=>$('#save-dialog').showModal();
 document.querySelectorAll('.dialog-close').forEach(b=>b.onclick=()=>b.closest('dialog').close());document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}}));
 $('#download-text').onclick=()=>saveBlob(new Blob(['\ufeff'+textReport()],{type:'text/plain;charset=utf-8'}),fileStem()+'.txt');$('#print-pdf').onclick=()=>{$('#save-dialog').close();print();};$('#download-card').onclick=saveCard;
-$('#forget').onclick=()=>{try{localStorage.removeItem(STORAGE);}catch{}state={draft:null,last:null};current=report=city=null;$('#birth-form').reset();$('#fold-choice').hidden=true;$('#birth-time').disabled=false;$('#city-hint').textContent='Начните вводить название и выберите город из списка.';$('#city-hint').classList.remove('selected');$('#restore').hidden=true;showHome();toast('Данные и результат удалены из этого браузера.');};
-if(state.draft){const d=state.draft;$('#birth-date').value=d.date||'';$('#birth-time').value=d.time||'';$('#unknown-time').checked=!!d.unknown;$('#birth-time').disabled=!!d.unknown;if(TOPIC_LABELS[d.topic])document.querySelector(`[name=topic][value=${d.topic}]`).checked=true;if(d.city){city=d.city;$('#city').value=city.name;$('#city-hint').textContent=`${city.name} · ${country(city.country)} · ${city.tz}`;$('#city-hint').classList.add('selected');}if(d.fold)document.querySelector(`[name=fold][value=${d.fold}]`)?.setAttribute('checked','');}
+$('#forget').onclick=()=>{try{localStorage.removeItem(STORAGE);}catch{}state={draft:null,last:null};current=report=city=null;$('#birth-form').reset();syncDateSelects();clearDateError();$('#manual-date').open=false;$('#fold-choice').hidden=true;$('#birth-time').disabled=false;$('#city-hint').textContent='Начните вводить название и выберите город из списка.';$('#city-hint').classList.remove('selected');$('#restore').hidden=true;showHome();toast('Данные и результат удалены из этого браузера.');};
+if(state.draft){const d=state.draft;dateField.value=normalizeDate(d.date||'');syncDateSelects();if(dateField.value&&!dateSelects.every(el=>el.value))$('#manual-date').open=true;$('#birth-time').value=d.time||'';$('#unknown-time').checked=!!d.unknown;$('#birth-time').disabled=!!d.unknown;if(TOPIC_LABELS[d.topic])document.querySelector(`[name=topic][value=${d.topic}]`).checked=true;if(d.city){city=d.city;$('#city').value=city.name;$('#city-hint').textContent=`${city.name} · ${country(city.country)} · ${city.tz}`;$('#city-hint').classList.add('selected');}if(d.fold)document.querySelector(`[name=fold][value=${d.fold}]`)?.setAttribute('checked','');}
 if(state.last?.schema===1&&state.last?.version===VERSION&&Array.isArray(state.last.events)){try{showResult(state.last,false);}catch{state.last=null;}}

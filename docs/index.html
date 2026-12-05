@@ -3,7 +3,7 @@
 <head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#090c23">
  <title>Твой 2027 · Наталья Бессонова</title><meta name="description" content="Твой путь в 2027 году. Персональная астрологическая интерпретация: деньги, отношения и забота о себе.">
- <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="reference-design.css">
+ <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="reference-design.css?v=birth-date-1">
 </head>
 <body>
  <canvas id="stars" aria-hidden="true"></canvas><div class="nebula" aria-hidden="true"></div><div class="temple temple-left" aria-hidden="true"></div><div class="temple temple-right" aria-hidden="true"></div>
@@ -28,7 +28,19 @@
       <legend class="sr-only">Данные рождения и тема прогноза</legend>
       <div class="birth-card ornament"><span class="frame-corner tl" aria-hidden="true">❧</span><span class="frame-corner tr" aria-hidden="true">❧</span><span class="frame-corner bl" aria-hidden="true">❧</span><span class="frame-corner br" aria-hidden="true">❧</span>
        <div class="date-time">
-        <label>Дата рождения<input id="birth-date" name="birthDate" inputmode="numeric" placeholder="ДД.ММ.ГГГГ" maxlength="10" autocomplete="bday" required aria-describedby="date-hint"><small id="date-hint">День, месяц, год</small></label>
+        <div class="birth-date-group" role="group" aria-labelledby="birth-date-label">
+         <label for="birth-date" id="birth-date-label">Дата рождения</label>
+         <div class="birth-date-selects">
+          <select id="birth-day" aria-label="День рождения" autocomplete="bday-day"><option value="">День</option></select>
+          <select id="birth-month" aria-label="Месяц рождения" autocomplete="bday-month"><option value="">Месяц</option></select>
+          <select id="birth-year" aria-label="Год рождения" autocomplete="bday-year"><option value="">Год</option></select>
+         </div>
+         <details id="manual-date"><summary>Ввести дату вручную</summary>
+          <input id="birth-date" name="birthDate" inputmode="numeric" placeholder="ДД.ММ.ГГГГ" maxlength="16" autocomplete="bday" aria-label="Дата рождения вручную" aria-describedby="date-hint">
+          <small id="date-hint">Например, 05.06.1990 или 05061990</small>
+         </details>
+         <p id="birth-date-error" class="field-hint" role="alert" hidden></p>
+        </div>
         <div><label>Время<input id="birth-time" name="birthTime" type="time" aria-label="Местное время рождения"></label><label class="checkbox"><input id="unknown-time" type="checkbox"><span>Не знаю время</span></label></div>
        </div>
        <label for="city">Место рождения</label>
@@ -63,5 +75,5 @@
  <div id="toast" class="toast" role="status" hidden></div>
  <dialog id="save-dialog"><button class="dialog-close" aria-label="Закрыть" autofocus>×</button><h2>Сохранить прогноз</h2><p>Весь текст останется у вас.</p><button id="download-text" class="outline-button">Текст целиком · TXT</button><button id="print-pdf" class="outline-button">PDF / печать</button><button id="download-card" class="outline-button">Красивая карточка · PNG</button><p class="field-hint">В карточке только тема и главное послание, без данных рождения.</p></dialog>
  <dialog id="share-dialog"><button class="dialog-close" aria-label="Закрыть" autofocus>×</button><h2>Поделиться</h2><p id="share-instruction">Скопируйте ссылку и отправьте её друзьям.</p><label>Ссылка на интерактив<input id="share-link" readonly></label><button id="copy-link" class="gold-button">Скопировать ссылку</button></dialog>
- <script type="module" src="app.js"></script>
+ <script type="module" src="app.js?v=birth-date-1"></script>
 </body></html>

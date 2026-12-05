@@ -9,5 +9,8 @@ assert hashlib.sha256(archive).hexdigest() == expected, 'Release archive checksu
 Path('release.zip').write_bytes(archive)
 with zipfile.ZipFile('release.zip') as z:
     z.extractall('site')
+# Keep the verified original release intact. Overlay only the reviewed date-form files.
+for name in ('index.html', 'app.js', 'reference-design.css'):
+    shutil.copyfile(Path('docs') / name, Path('site/dist') / name)
 shutil.copyfile('release.zip', 'site/dist/source.zip')
 print('Verified and restored the complete approved release.')
