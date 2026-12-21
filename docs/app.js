@@ -1,10 +1,11 @@
+import {findCities} from './city-search.js';
 import{mountWheel,spinWheel,startStars}from'./wheel.js';
 import{buildReport,eventText,targetText,TOPIC_LABELS}from'./content.js';
 import{buildPlainLanguage}from'./plain-language.js';
 import{SIGNS,PLANETS,VERSION,norm}from'./engine.js';
 import{parseBirthDate}from'./time.js';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const STORAGE='nb-astro-2027-v1';let state={draft:null,last:null},current=null,report=null,city=null,cities=[],worker,ready=false,busy=false,calcResolve=null,calcReject=null,toastTimer,activeOption=-1;
+const STORAGE='nb-astro-2027-v1';let state={draft:null,last:null},current=null,report=null,city=null,worker,ready=false,busy=false,calcResolve=null,calcReject=null,toastTimer,activeOption=-1;
 try{const saved=JSON.parse(localStorage.getItem(STORAGE));if(saved&&typeof saved==='object')state=saved;}catch{}
 function persist(){try{localStorage.setItem(STORAGE,JSON.stringify(state));}catch{toast('Не удалось сохранить на устройстве. Скачайте текст прогноза.');}}
 function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,4200);}
@@ -77,11 +78,55 @@ function readInput(){return{date:normalizeDate(dateField.value),time:$('#birth-t
 function draft(){if(busy)return;state.draft=readInput();persist();}
 function setCity(c){city=c;$('#city').value=c.name;$('#city-options').hidden=true;$('#city').setAttribute('aria-expanded','false');$('#city-hint').textContent=`${c.name} · ${country(c.country)} · ${c.tz}`;$('#city-hint').classList.add('selected');draft();}
 const names=new Intl.DisplayNames(['ru'],{type:'region'});function country(code){try{return code?names.of(code):'Координаты заданы вручную';}catch{return code;}}
-const normalize=s=>s.toLocaleLowerCase('ru').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ё/g,'е').replace(/[^a-zа-я0-9]/g,'');
-const transMap={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'shch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'};
-const translit=s=>normalize(s).split('').map(c=>transMap[c]??c).join('');
-async function loadCities(){try{const response=await fetch('cities.json');if(!response.ok)throw new Error();cities=await response.json();for(const c of cities){c.key=normalize(`${c.name}|${c.ascii}|${c.aliases}`);c.trans=translit(`${c.name}|${c.ascii}|${c.aliases}`);}}catch{$('#city-hint').textContent='Справочник не загрузился. Обновите страницу или укажите координаты ниже.';}}
-function searchCities(){const text=$('#city').value;city=null;$('#city-hint').classList.remove('selected');const q=normalize(text.split(',')[0]),t=translit(text.split(',')[0]);if(q.length<2){$('#city-options').hidden=true;$('#city').setAttribute('aria-expanded','false');return;}const matches=cities.filter(c=>c.key.includes(q)||c.trans.includes(t)).sort((a,b)=>{const ae=normalize(a.name)===q||normalize(a.ascii)===q,be=normalize(b.name)===q||normalize(b.ascii)===q;return Number(be)-Number(ae)||(b.pop-a.pop);}).slice(0,8);const list=$('#city-options');list.replaceChildren();activeOption=-1;for(const c of matches){const b=document.createElement('button');b.type='button';b.role='option';b.innerHTML=`${esc(c.name)}<small>${esc(country(c.country))} · ${esc(c.region||c.ascii)} · ${esc(c.tz)}</small>`;b.addEventListener('click',()=>setCity(c));list.append(b);}if(!matches.length){const p=document.createElement('p');p.className='field-hint';p.textContent='Не нашли город. Попробуйте название латиницей или укажите координаты.';list.append(p);}list.hidden=false;$('#city').setAttribute('aria-expanded','true');state.draft=readInput();persist();}
+let cityRequest = 0;
+let cityList;
+function loadCities() {
+  cityList = fetch('cities.json')
+    .then(response => {
+      if (!response.ok) throw new Error('City catalogue unavailable');
+      return response.json();
+    })
+    .catch(() => []);
+}
+
+async function searchCities() {
+  const field = $('#city');
+  const list = $('#city-options');
+  const text = field.value;
+  const request = ++cityRequest;
+  city = null;
+  $('#city-hint').classList.remove('selected');
+  draft();
+  if (text.split(',')[0].trim().length < 2) {
+    list.hidden = true;
+    field.setAttribute('aria-expanded', 'false');
+    return;
+  }
+  const message = document.createElement('p');
+  message.className = 'field-hint';
+  message.textContent = 'Ищем населённый пункт…';
+  list.replaceChildren(message);
+  activeOption = -1;
+  list.hidden = false;
+  field.setAttribute('aria-expanded', 'true');
+  const result = await findCities(text, await cityList);
+  if (request !== cityRequest || field.value !== text || list.hidden) return;
+  list.replaceChildren();
+  for (const place of result.cities) {
+    const option = document.createElement('button');
+    option.type = 'button';
+    option.role = 'option';
+    option.innerHTML = `${esc(place.name)}<small>${esc(country(place.country))} · ${esc(place.region || place.ascii)} · ${esc(place.tz)}</small>`;
+    option.addEventListener('click', () => setCity(place));
+    list.append(option);
+  }
+  if (!result.complete || !result.cities.length) {
+    message.textContent = result.complete
+      ? 'Не нашли населённый пункт. Попробуйте другое написание или укажите координаты.'
+      : 'Расширенный справочник не загрузился. Повторите поиск или укажите координаты.';
+    list.append(message);
+  }
+}
 function bootEngine(){ready=false;$('#spin-button').disabled=true;$('#retry-engine').hidden=true;$('#calculation-status').textContent='Загружаем карту неба…';worker?.terminate();worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'});worker.onmessage=({data})=>{if(data.type==='ready'){ready=true;$('#spin-button').disabled=false;$('#calculation-status').textContent='Всё готово. Выберите тему и откройте свой год.';}if(data.type==='progress'){$('#calculation-progress').value=data.value;$('#calculation-status').textContent='Сопоставляем вашу карту и транзиты 2027 года…';}if(data.type==='result'){calcResolve?.(data.result);calcResolve=calcReject=null;}if(data.type==='error'){if(data.code==='AMBIGUOUS_TIME')$('#fold-choice').hidden=false;if(data.code==='INIT_FAILED'){ready=false;$('#retry-engine').hidden=false;$('#calculation-status').textContent=data.message;}calcReject?.(new Error(data.message));calcResolve=calcReject=null;}};worker.onerror=()=>{ready=false;$('#retry-engine').hidden=false;$('#calculation-status').textContent='Расчётный модуль не загрузился. Попробуйте ещё раз.';calcReject?.(new Error('Не удалось завершить расчёт. Повторите загрузку.'));calcResolve=calcReject=null;};}
 async function calculate(e){e.preventDefault();if(busy||!ready)return;$('#form-error').hidden=true;const input=readInput();if(!input.date)return reportDateError('Выберите день, месяц и год рождения или введите дату вручную.');try{parseBirthDate(input.date);}catch(err){return reportDateError(err.message);}clearDateError();if(!input.unknown&&!input.time)return error('Укажите время рождения или отметьте «Не знаю время».');if(!city)return error('Выберите город рождения из списка или укажите координаты.');busy=true;$('#birth-fields').disabled=true;$('#spin-button').disabled=true;$('#spin-button').textContent='Колесо открывает ваш год…';$('#calculation-progress').hidden=false;$('#calculation-progress').value=0;const animation=spinWheel($('#wheel'));$('#wheel-stage').scrollIntoView({behavior:'smooth',block:'center'});try{const calc=new Promise((resolve,reject)=>{calcResolve=resolve;calcReject=reject;worker.postMessage({type:'calculate',input});});const timeout=new Promise((_,reject)=>{const id=setTimeout(()=>{const err=new Error('Расчёт занял слишком много времени. Повторите загрузку.');err.code='CALC_TIMEOUT';reject(err);},60000);calc.finally(()=>clearTimeout(id)).catch(()=>{});});const result=await Promise.race([calc,timeout]);$('#calculation-status').textContent='Прогноз готов. Открываем результат…';$('#calculation-progress').value=1;await animation.done;state.draft=input;state.last=result;persist();showResult(result);}catch(e){animation.cancel();if(e.code==='CALC_TIMEOUT'){calcResolve=calcReject=null;bootEngine();}error(e.message);}finally{busy=false;$('#birth-fields').disabled=false;$('#spin-button').disabled=!ready;$('#spin-button').innerHTML='Вращать колесо <span aria-hidden="true">✧</span>';$('#calculation-progress').hidden=true;$('#calculation-status').textContent=ready?'Всё готово. Выберите тему и откройте свой год.':'Повторите загрузку расчётного модуля.';}}
 function shareText(home){return home||!current?'Твой 2027 · Наталья Бессонова. Выбери тему и открой свой астрологический прогноз.':`Твой 2027 · ${TOPIC_LABELS[current.topic]}\n${report.title}\n\n${report.question}\n\nАстрологическая интерпретация Натальи Бессоновой.`;}
